@@ -1,0 +1,16 @@
+apiVersion: v2
+name: datamind-ai
+description: Local AI-powered data analyst platform — DataMind AI
+type: application
+version: 1.0.0
+appVersion: "3.0.0"
+keywords:
+  - ai
+  - data-analysis
+  - llm
+  - ollama
+home: https://github.com/your-org/datamind-ai
+sources:
+  - https://github.com/your-org/datamind-ai
+maintainers:
+  - name: DataMind AI Team

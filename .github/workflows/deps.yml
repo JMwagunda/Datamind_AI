@@ -1,0 +1,48 @@
+name: Dependency Updates
+
+on:
+  schedule:
+    - cron: '0 8 * * 1'   # Every Monday at 08:00 UTC
+  workflow_dispatch:
+
+jobs:
+  audit-python:
+    name: Audit Python Dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Audit for known CVEs
+        working-directory: backend
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt -f json | tee audit-report.json
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-audit-${{ github.run_id }}
+          path: backend/audit-report.json
+        if: always()
+
+  audit-node:
+    name: Audit Node Dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: npm audit
+        working-directory: frontend
+        run: |
+          npm ci
+          npm audit --audit-level=high --json > audit-report.json || true
+          npm audit --audit-level=high
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-${{ github.run_id }}
+          path: frontend/audit-report.json
+        if: always()

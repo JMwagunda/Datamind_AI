@@ -1,0 +1,83 @@
+{
+  "title": "DataMind AI — Overview",
+  "uid": "datamind-overview",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "tags": ["datamind"],
+  "panels": [
+    {
+      "id": 1, "type": "stat", "gridPos": { "x": 0, "y": 0, "w": 4, "h": 3 },
+      "title": "Request Rate (req/s)",
+      "targets": [{ "expr": "sum(rate(datamind_http_requests_total[1m]))", "legendFormat": "req/s" }],
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [{"color": "green", "value": null}] } } }
+    },
+    {
+      "id": 2, "type": "stat", "gridPos": { "x": 4, "y": 0, "w": 4, "h": 3 },
+      "title": "Error Rate",
+      "targets": [{ "expr": "sum(rate(datamind_http_requests_total{status_code=~'5..'}[5m])) / sum(rate(datamind_http_requests_total[5m])) * 100", "legendFormat": "%" }],
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "unit": "percent", "thresholds": { "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}, {"color": "red", "value": 5}] } } }
+    },
+    {
+      "id": 3, "type": "stat", "gridPos": { "x": 8, "y": 0, "w": 4, "h": 3 },
+      "title": "p95 Latency",
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le) (rate(datamind_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p95" }],
+      "fieldConfig": { "defaults": { "unit": "s", "thresholds": { "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 0.5}, {"color": "red", "value": 2}] } } }
+    },
+    {
+      "id": 4, "type": "stat", "gridPos": { "x": 12, "y": 0, "w": 4, "h": 3 },
+      "title": "Active WebSockets",
+      "targets": [{ "expr": "datamind_active_websockets", "legendFormat": "connections" }],
+      "fieldConfig": { "defaults": { "thresholds": { "steps": [{"color": "green", "value": null}] } } }
+    },
+    {
+      "id": 5, "type": "stat", "gridPos": { "x": 16, "y": 0, "w": 4, "h": 3 },
+      "title": "Analysis Jobs (total)",
+      "targets": [{ "expr": "sum(datamind_analysis_jobs_total)", "legendFormat": "total" }],
+      "fieldConfig": { "defaults": { "thresholds": { "steps": [{"color": "blue", "value": null}] } } }
+    },
+    {
+      "id": 6, "type": "stat", "gridPos": { "x": 20, "y": 0, "w": 4, "h": 3 },
+      "title": "Auth Failure Rate",
+      "targets": [{ "expr": "rate(datamind_auth_attempts_total{outcome='failure'}[5m]) * 60", "legendFormat": "fails/min" }],
+      "fieldConfig": { "defaults": { "thresholds": { "steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}] } } }
+    },
+    {
+      "id": 10, "type": "timeseries", "gridPos": { "x": 0, "y": 3, "w": 12, "h": 8 },
+      "title": "HTTP Request Rate by Status",
+      "targets": [
+        { "expr": "sum by (status_code) (rate(datamind_http_requests_total[1m]))", "legendFormat": "{{status_code}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 11, "type": "timeseries", "gridPos": { "x": 12, "y": 3, "w": 12, "h": 8 },
+      "title": "API Latency Percentiles",
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(datamind_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(datamind_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, sum by (le) (rate(datamind_http_request_duration_seconds_bucket[5m])))", "legendFormat": "p99" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 20, "type": "timeseries", "gridPos": { "x": 0, "y": 11, "w": 12, "h": 7 },
+      "title": "Analysis Jobs — Success vs Failed",
+      "targets": [
+        { "expr": "rate(datamind_analysis_jobs_total{status='success'}[5m])", "legendFormat": "success" },
+        { "expr": "rate(datamind_analysis_jobs_total{status='failed'}[5m])", "legendFormat": "failed" }
+      ]
+    },
+    {
+      "id": 21, "type": "timeseries", "gridPos": { "x": 12, "y": 11, "w": 12, "h": 7 },
+      "title": "Ollama LLM Latency p95",
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum by (le, model) (rate(datamind_ollama_request_duration_seconds_bucket[5m])))", "legendFormat": "{{model}} p95" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    }
+  ]
+}

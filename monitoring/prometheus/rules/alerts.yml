@@ -1,0 +1,80 @@
+groups:
+  - name: datamind_alerts
+    interval: 30s
+    rules:
+      # ── API Health ────────────────────────────────────────────
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(datamind_http_requests_total{status_code=~"5.."}[5m]))
+          / sum(rate(datamind_http_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP 5xx error rate (> 5%)"
+          description: "{{ $value | humanizePercentage }} of requests are failing"
+
+      - alert: SlowAPIResponses
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, route) (rate(datamind_http_request_duration_seconds_bucket[5m]))
+          ) > 2.0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow API responses — p95 latency > 2s on {{ $labels.route }}"
+
+      # ── Analysis Pipeline ─────────────────────────────────────
+      - alert: AnalysisJobFailureRate
+        expr: |
+          rate(datamind_analysis_jobs_total{status="failed"}[15m])
+          / rate(datamind_analysis_jobs_total[15m]) > 0.2
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Analysis job failure rate > 20%"
+
+      - alert: SlowAnalysisPipeline
+        expr: |
+          histogram_quantile(0.90,
+            rate(datamind_analysis_duration_seconds_bucket[30m])
+          ) > 300
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Analysis pipeline p90 duration > 5 minutes"
+
+      # ── Auth ──────────────────────────────────────────────────
+      - alert: BruteForceDetected
+        expr: |
+          rate(datamind_auth_attempts_total{outcome="failure"}[5m]) > 0.5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Possible brute force — high auth failure rate"
+
+      # ── Rate Limiting ─────────────────────────────────────────
+      - alert: ElevatedRateLimiting
+        expr: |
+          rate(datamind_http_requests_total{status_code="429"}[5m]) > 2
+        for: 3m
+        labels:
+          severity: info
+        annotations:
+          summary: "High rate-limit rejections — possible bot activity"
+
+      # ── LLM ───────────────────────────────────────────────────
+      - alert: OllamaHighLatency
+        expr: |
+          histogram_quantile(0.95,
+            rate(datamind_ollama_request_duration_seconds_bucket[10m])
+          ) > 60
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ollama p95 latency > 60s — LLM may be overloaded"

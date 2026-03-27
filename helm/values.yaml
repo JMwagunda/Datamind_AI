@@ -1,0 +1,231 @@
+# ── DataMind AI — Helm Values ─────────────────────────────────────
+# Override any value with: helm install datamind . -f my-values.yml
+
+# ── Global ────────────────────────────────────────────────────────
+global:
+  imageRegistry: ""              # Override for private registries
+  imagePullSecrets: []
+  storageClass: ""               # Leave blank for cluster default
+
+# ── Backend ───────────────────────────────────────────────────────
+backend:
+  image:
+    repository: ghcr.io/your-org/datamind-ai-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+
+  replicaCount: 2
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+
+  env:
+    ENVIRONMENT: production
+    LOG_LEVEL: INFO
+    WORKERS: "2"
+
+  # Secret refs — create with: kubectl create secret generic datamind-secrets ...
+  secretName: datamind-secrets    # Must contain: JWT_SECRET_KEY, DB_PASSWORD, MINIO_SECRET_KEY
+
+  service:
+    type: ClusterIP
+    port: 8000
+
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+
+  # Probes
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: 8000
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    failureThreshold: 3
+
+  readinessProbe:
+    httpGet:
+      path: /readyz
+      port: 8000
+    initialDelaySeconds: 10
+    periodSeconds: 5
+    failureThreshold: 3
+
+  # Pod disruption budget
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+# ── Frontend ──────────────────────────────────────────────────────
+frontend:
+  image:
+    repository: ghcr.io/your-org/datamind-ai-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+
+  replicaCount: 2
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+  service:
+    type: ClusterIP
+    port: 3000
+
+# ── PostgreSQL ────────────────────────────────────────────────────
+postgresql:
+  enabled: true                  # Set false to use external DB
+  image:
+    repository: postgres
+    tag: "16-alpine"
+  auth:
+    username: datamind
+    database: datamind
+    existingSecret: datamind-secrets
+    secretKeys:
+      adminPasswordKey: DB_PASSWORD
+      userPasswordKey:  DB_PASSWORD
+  primary:
+    persistence:
+      enabled: true
+      size: 20Gi
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+
+# ── MinIO ─────────────────────────────────────────────────────────
+minio:
+  enabled: true
+  image:
+    repository: minio/minio
+    tag: latest
+  auth:
+    existingSecret: datamind-secrets
+    rootUserSecretKey:     MINIO_ACCESS_KEY
+    rootPasswordSecretKey: MINIO_SECRET_KEY
+  persistence:
+    enabled: true
+    size: 100Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+# ── Ollama ────────────────────────────────────────────────────────
+ollama:
+  enabled: true
+  image:
+    repository: ollama/ollama
+    tag: latest
+  models:
+    - llama3.1:8b
+    - qwen2.5-coder:7b
+  persistence:
+    enabled: true
+    size: 50Gi           # Models are large — llama3.1:8b is ~4.7GB
+  resources:
+    requests:
+      cpu: 2000m
+      memory: 8Gi
+    limits:
+      cpu: 8000m
+      memory: 16Gi
+  # GPU support
+  gpu:
+    enabled: false       # Set true if GPU nodes available
+    count: 1
+    type: nvidia         # or amd
+
+# ── Ingress ───────────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-body-size: "512m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+    nginx.ingress.kubernetes.io/rate-limit-burst-multiplier: "2"
+  hosts:
+    - host: datamind.your-domain.com
+      paths:
+        - path: /api
+          pathType: Prefix
+          service: backend
+        - path: /
+          pathType: Prefix
+          service: frontend
+  tls:
+    - secretName: datamind-tls
+      hosts:
+        - datamind.your-domain.com
+
+# ── Monitoring ────────────────────────────────────────────────────
+monitoring:
+  enabled: true
+
+  prometheus:
+    enabled: true
+    image:
+      repository: prom/prometheus
+      tag: v2.51.0
+    retention: 15d
+    persistence:
+      enabled: true
+      size: 50Gi
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+
+  grafana:
+    enabled: true
+    image:
+      repository: grafana/grafana
+      tag: "10.4.0"
+    adminPassword: ""          # Required — set via --set monitoring.grafana.adminPassword=...
+    persistence:
+      enabled: true
+      size: 5Gi
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+# ── Network policies ──────────────────────────────────────────────
+networkPolicy:
+  enabled: true                  # Restrict traffic between pods
+
+# ── Service account ───────────────────────────────────────────────
+serviceAccount:
+  create: true
+  name: datamind
+  annotations: {}

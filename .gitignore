@@ -1,0 +1,31 @@
+# Environment
+.env
+!.env.example
+
+# Certs (never commit private keys)
+nginx/certs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Logs
+logs/
+
+# Docker volumes (local)
+.docker-volumes/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp

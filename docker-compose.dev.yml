@@ -1,0 +1,42 @@
+version: '3.9'
+
+# ============================================================
+#  DataMind AI — Development Overrides
+#  Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+# ============================================================
+
+services:
+
+  backend:
+    build:
+      target: development
+    environment:
+      - ENVIRONMENT=development
+      - LOG_LEVEL=debug
+      - RELOAD=true
+    volumes:
+      - ./backend:/app  # Live code reload
+      - ./logs:/app/logs
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload --log-level debug
+
+  frontend:
+    build:
+      target: development
+    environment:
+      - NODE_ENV=development
+    ports:
+      - "5173:5173"  # Vite dev server direct access
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules  # Don't overwrite node_modules
+    command: npm run dev -- --host 0.0.0.0
+
+  # Expose MinIO console in dev
+  minio:
+    ports:
+      - "9001:9001"  # MinIO web console
+
+  # Expose Postgres in dev for direct DB access
+  postgres:
+    ports:
+      - "5432:5432"
