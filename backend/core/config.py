@@ -3,6 +3,7 @@ Application configuration using Pydantic Settings.
 All values read from environment variables / .env file.
 """
 from functools import lru_cache
+from pathlib import Path
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import AnyHttpUrl, field_validator
@@ -10,8 +11,8 @@ from pydantic import AnyHttpUrl, field_validator
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
+        env_file=Path(__file__).resolve().parents[1] / ".env",
+        env_file_encoding="utf-8-sig",
         case_sensitive=False,
         extra="ignore",
     )
@@ -32,6 +33,9 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 7
+    initial_admin_email: str = "admin@datamind.local"
+    initial_admin_password: str = "Admin@123!"
+    initial_admin_full_name: str = "DataMind Admin"
 
     # ── MinIO ─────────────────────────────────────────────────────
     minio_url: str = "http://minio:9000"

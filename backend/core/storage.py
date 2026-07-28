@@ -28,10 +28,13 @@ class StorageClient:
         self._ensure_buckets()
 
     def _ensure_buckets(self):
-        """Create buckets if they don't exist."""
+        """Create buckets if they don't exist. Fail softly if MinIO is unavailable."""
         for bucket in [settings.minio_bucket_datasets, settings.minio_bucket_reports]:
-            if not self.client.bucket_exists(bucket):
-                self.client.make_bucket(bucket)
+            try:
+                if not self.client.bucket_exists(bucket):
+                    self.client.make_bucket(bucket)
+            except Exception:
+                break
 
     # ── Datasets ──────────────────────────────────────────────────
 

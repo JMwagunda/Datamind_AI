@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
+import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -125,20 +126,24 @@ async def _ensure_admin_user():
 
     async with AsyncSessionLocal() as db:
         result = await db.execute(
-            select(User).where(User.email == "admin@datamind.local")
+            select(User).where(User.email == settings.initial_admin_email)
         )
         if result.scalar_one_or_none():
             return
 
         admin = User(
-            email="admin@datamind.local",
-            full_name="DataMind Admin",
-            hashed_password=hash_password("Admin1234!"),
+            email=settings.initial_admin_email,
+            full_name=settings.initial_admin_full_name,
+            hashed_password=hash_password(settings.initial_admin_password),
             role=UserRole.ADMIN,
         )
         db.add(admin)
         await db.commit()
         logger.warning(
             "Default admin account created — CHANGE THE PASSWORD IMMEDIATELY",
-            extra={"email": "admin@datamind.local"},
+            extra={"email": settings.initial_admin_email},
         )
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=8000, reload=False)

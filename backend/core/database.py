@@ -17,17 +17,19 @@ from core.config import settings
 class Base(DeclarativeBase):
     pass
 
-
 def create_engine() -> AsyncEngine:
-    return create_async_engine(
-        settings.database_url,
-        pool_size=settings.db_pool_size,
-        max_overflow=settings.db_max_overflow,
-        echo=settings.is_development,
-        # Use NullPool for test environment to avoid connection leaks
-        poolclass=NullPool if settings.environment == "test" else None,
-    )
+    engine_kwargs = {
+        "echo": settings.is_development,
+    }
 
+    if settings.database_url.startswith("sqlite"):
+        engine_kwargs["poolclass"] = NullPool
+    else:
+        engine_kwargs["pool_size"] = settings.db_pool_size
+        engine_kwargs["max_overflow"] = settings.db_max_overflow
+        engine_kwargs["poolclass"] = NullPool if settings.environment == "test" else None
+
+    return create_async_engine(settings.database_url, **engine_kwargs)
 
 engine = create_engine()
 
